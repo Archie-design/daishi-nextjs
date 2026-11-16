@@ -6,7 +6,7 @@ import { verifyToken, COOKIE_NAME } from '@/lib/auth';
 const PRICE: Record<string, [number, number]> = {
   'gemini-3.5-flash-lite': [0.1, 0.4],
   'gemini-flash-lite-latest': [0.1, 0.4],
-  'gemini-2.5-flash': [0.3, 2.5],
+  'gemini-3.5-flash': [0.3, 2.5],
 };
 const DEFAULT_PRICE: [number, number] = [0.3, 2.5];
 const USD_TO_TWD = 32;
