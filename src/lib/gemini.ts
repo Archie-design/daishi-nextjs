@@ -65,6 +65,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * 呼叫 Gemini 並對「暫時性錯誤」（429/500/503）做退避重試與跨模型備援。
  * 回傳生成文字；若所有嘗試都失敗則丟出最後一個錯誤。
  */
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : e ? String(e) : '未知錯誤（API 未回傳內容）');
+
 interface GeminiResult {
   text: string;
   model: string;
@@ -185,7 +187,7 @@ ${tonesText}
   // 未設定 API Key → 回傳模擬資料
   if (!API_KEY) {
     await new Promise((r) => setTimeout(r, 1000));
-    await logUsage({ kind: 'review', model: '', result: 'mock', apiCalls: 0, inputTokens: 0, outputTokens: 0 });
+    await logUsage({ kind: 'review', model: '', result: 'mock', apiCalls: 0, inputTokens: 0, outputTokens: 0, error: 'GEMINI_API_KEY 未設定' });
     return mockReviews(formData);
   }
 
@@ -235,7 +237,7 @@ ${tonesText}
     // Gemini 經多次重試與跨模型備援仍失敗（多半是額度或 503 high demand）。
     // 顧客正在現場填表，不能回傳 500，改用本機備援文案讓流程不中斷。
     console.error('generateReviews fallback to mock:', lastError);
-    await logUsage({ kind: 'review', model: usedModel, result: 'mock', apiCalls, inputTokens, outputTokens });
+    await logUsage({ kind: 'review', model: usedModel, result: 'mock', apiCalls, inputTokens, outputTokens, error: errMsg(lastError) });
     return mockReviews(formData);
   }
 
@@ -249,6 +251,7 @@ ${tonesText}
     kind: 'review', model: usedModel,
     result: valid.length === best.filter(inRange).length ? 'ai' : 'partial',
     apiCalls, inputTokens, outputTokens,
+    error: valid.length === best.filter(inRange).length ? '' : `${3 - best.filter(inRange).length} 則字數不符，已用備援文案補齊`,
   });
   return valid;
 }
@@ -272,8 +275,8 @@ export async function generateReplyDrafts(reviewText: string, rating: number): P
     const gen = await callGemini(prompt, API_KEY);
     text = gen.text;
     await logUsage({ kind: 'reply', model: gen.model, result: 'ai', apiCalls: 1, inputTokens: gen.inputTokens, outputTokens: gen.outputTokens });
-  } catch {
-    await logUsage({ kind: 'reply', model: '', result: 'fail', apiCalls: 0, inputTokens: 0, outputTokens: 0 });
+  } catch (e) {
+    await logUsage({ kind: 'reply', model: '', result: 'fail', apiCalls: 0, inputTokens: 0, outputTokens: 0, error: errMsg(e) });
     return ['（Gemini API 呼叫失敗）'];
   }
   return text.split('|||').map((s: string) => s.trim()).filter(Boolean).slice(0, 2);
@@ -295,8 +298,8 @@ export async function generateWeeklySummary(reviews: { text: string; rating: num
     const gen = await callGemini(prompt, API_KEY);
     await logUsage({ kind: 'weekly', model: gen.model, result: 'ai', apiCalls: 1, inputTokens: gen.inputTokens, outputTokens: gen.outputTokens });
     return gen.text.trim() || '（無摘要）';
-  } catch {
-    await logUsage({ kind: 'weekly', model: '', result: 'fail', apiCalls: 0, inputTokens: 0, outputTokens: 0 });
+  } catch (e) {
+    await logUsage({ kind: 'weekly', model: '', result: 'fail', apiCalls: 0, inputTokens: 0, outputTokens: 0, error: errMsg(e) });
     return '（摘要產生失敗）';
   }
 }

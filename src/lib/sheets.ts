@@ -220,9 +220,10 @@ export interface UsageRow {
   apiCalls: number;
   inputTokens: number;
   outputTokens: number;
+  error: string; // 失敗 / 備援時的原因（成功時為空）
 }
 
-const USAGE_HEADER = ['time', 'kind', 'model', 'result', 'apiCalls', 'inputTokens', 'outputTokens'];
+const USAGE_HEADER = ['time', 'kind', 'model', 'result', 'apiCalls', 'inputTokens', 'outputTokens', 'error'];
 
 async function ensureUsageSheet(): Promise<void> {
   const sheets = await getSheets();
@@ -236,23 +237,36 @@ async function ensureUsageSheet(): Promise<void> {
   }
   await sheets.spreadsheets.values.update({
     spreadsheetId: SHEET_ID,
-    range: 'Usage!A1:G1',
+    range: 'Usage!A1:H1',
     valueInputOption: 'RAW',
     requestBody: { values: [USAGE_HEADER] },
   });
 }
 
+// 錯誤訊息入庫前：遮蔽 API Key、壓成單行、限制長度
+function sanitizeError(msg?: string): string {
+  if (!msg) return '';
+  return msg
+    .replace(/([?&]key=)[^&\s"']+/gi, '$1***')
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, '***')
+    .replace(/AQ\.[0-9A-Za-z_-]{20,}/g, '***')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+}
+
 /** 記錄一次 Gemini 功能呼叫。失敗只寫 log，絕不影響主流程。 */
-export async function logUsage(row: Omit<UsageRow, 'time'>): Promise<void> {
+export async function logUsage(row: Omit<UsageRow, 'time' | 'error'> & { error?: string }): Promise<void> {
   const values = [[
     new Date().toISOString(), row.kind, row.model, row.result,
     row.apiCalls, row.inputTokens, row.outputTokens,
+    sanitizeError(row.error),
   ]];
   const append = async () => {
     const sheets = await getSheets();
     await sheets.spreadsheets.values.append({
       spreadsheetId: SHEET_ID,
-      range: 'Usage!A:G',
+      range: 'Usage!A:H',
       valueInputOption: 'RAW',
       requestBody: { values },
     });
@@ -275,7 +289,7 @@ export async function getUsage(): Promise<UsageRow[]> {
   try {
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: SHEET_ID,
-      range: 'Usage!A2:G',
+      range: 'Usage!A2:H',
     });
     return (res.data.values ?? []).map((r) => ({
       time: r[0] ?? '',
@@ -285,6 +299,7 @@ export async function getUsage(): Promise<UsageRow[]> {
       apiCalls: Number(r[4] ?? 0),
       inputTokens: Number(r[5] ?? 0),
       outputTokens: Number(r[6] ?? 0),
+      error: r[7] ?? '',
     }));
   } catch {
     return []; // 尚無 Usage 工作頁

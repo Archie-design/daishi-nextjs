@@ -58,7 +58,7 @@ async function fetchReviewsFromPlaces(): Promise<ReviewRow[]> {
   const placeId = process.env.GOOGLE_PLACE_ID!;
 
   const url = `https://maps.googleapis.com/maps/api/place/details/json` +
-    `?place_id=${placeId}&fields=reviews&language=zh-TW&key=${apiKey}`;
+    `?place_id=${placeId}&fields=reviews&reviews_sort=newest&language=zh-TW&key=${apiKey}`;
 
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Places API HTTP 錯誤：${res.status}`);
