@@ -1,0 +1,32 @@
+name: 每小時評論監控
+
+on:
+  schedule:
+    - cron: '17 * * * *'   # 每小時第 17 分（避開整點壅塞與 Vercel 每日排程）
+  workflow_dispatch:       # 可在 Actions 頁面手動執行
+
+permissions: {}
+
+concurrency:
+  group: review-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 呼叫監控 API
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          # 此 repo 為公開，log 只輸出狀態碼與筆數，不印出完整回應
+          code=$(curl -s -m 240 -o body.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            https://daishi-nextjs.vercel.app/api/cron/monitor)
+          echo "HTTP ${code}"
+          if [ "${code}" != "200" ]; then
+            echo "::error::評論監控失敗（HTTP ${code}），詳情請看 Vercel logs"
+            exit 1
+          fi
+          jq -r '"新評論 \(.newReviews) 筆，寄出示警 \(.alertsSent) 封"' body.json
