@@ -1,0 +1,26 @@
+# Dependabot：每月一次把小版本與修補版本合成一個 PR；安全性更新不受這裡限制，會即時開 PR。
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      time: "09:00"
+      timezone: "Asia/Taipei"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # 大版本升級（例如 Next.js 16 → 17）要人工規劃，不自動開 PR
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      time: "09:00"
+      timezone: "Asia/Taipei"
+    groups:
+      actions:
+        patterns: ["*"]
