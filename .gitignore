@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Claude Code 個人設定（可能含密碼／密鑰，不進 git）
+.claude/settings.local.json
